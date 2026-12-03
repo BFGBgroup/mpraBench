@@ -1,0 +1,31 @@
+Package: mpraBench
+Type: Package
+Title: Benchmarking Allelic-Effect Tests for Massively Parallel
+        Reporter Assays
+Version: 0.2.2
+Authors@R: c(
+    person("Jie", "Zeng", email = "501332@hospital.cqmu.edu.cn", role = "aut",
+           comment = c(ORCID = "0000-0003-0744-1880")),
+    person("Zhijie", "Han", email = "zhijiehan@cqmu.edu.cn", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0001-7693-7375")),
+    person("Cong", "Yu", email = "500158@hospital.cqmu.edu.cn", role = "aut",
+           comment = c(ORCID = "0000-0002-1957-574X")))
+Description: Runs MPRA allelic-effect methods on a common data format and builds
+    the benchmark tests used in the comparison: real data, two kinds of fake-allele
+    nulls (barcode split and binomial split), signal implantation calibrated on
+    published effects, fixed-effect and partial-barcode spike-ins, library imbalance,
+    preprocessing variants, barcode halves and data-condition gradients. Each method
+    wrapper calls the package's own documented interface. Metrics include calibration,
+    TPR and observed FDR, AUROC and AUPRC with tie-aware thresholds. A method guide
+    recommends a method from the data features, checks it on a null built from the
+    user's own data, and recalibrates P values on that null when it is inflated.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.3)
+Imports: data.table, stats, utils
+Suggests: mpra, BCalm, MPRAnalyze, BiocParallel, atMPRA, DESeq2, limma,
+        lmerTest, keju, cmdstanr, reticulate, testthat (>= 3.0.0)
+URL: https://github.com/BFGBgroup/mpraBench
+BugReports: https://github.com/BFGBgroup/mpraBench/issues
+Config/testthat/edition: 3
+NeedsCompilation: no

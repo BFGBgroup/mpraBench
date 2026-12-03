@@ -1,0 +1,10 @@
+branch	method	role	null_p05	tpr	obs_fdr	n_sets	datasets
+oligo	mpralm	primary	0.052	0.921	0.074	4	abell_gm12878,tewhey_hepg2,tewhey_na12878,tewhey_na19239
+oligo	limma_unw	alternative	0.051	0.889	0.064	4	abell_gm12878,tewhey_hepg2,tewhey_na12878,tewhey_na19239
+oligo	MPRAmodel	avoid	0.0	0.556	0.0	4	abell_gm12878,tewhey_hepg2,tewhey_na12878,tewhey_na19239
+oligo	atMPRA_MW	avoid	0.0	0.0	0.0	4	abell_gm12878,tewhey_hepg2,tewhey_na12878,tewhey_na19239
+barcode_ge20	lmm	primary	0.051	0.228	0.043	5	igvf240k_k562,mohlke_igvfds0160vpyp,mohlke_igvfds2968fyrr,mohlke_igvfds3985egia,mohlke_igvfds9052wizu
+barcode_ge20	lm_empirical	alternative	0.045	0.235	0.047	5	igvf240k_k562,mohlke_igvfds0160vpyp,mohlke_igvfds2968fyrr,mohlke_igvfds3985egia,mohlke_igvfds9052wizu
+barcode_lt20	atMPRAall_MW	primary	0.039	0.335	0.113	2	ulirsch_k562,won_igvfds0543fnxo
+barcode_lt20	atMPRAall_Adaptive	alternative	0.038	0.317	0.116	2	ulirsch_k562,won_igvfds0543fnxo
+oligo_2rep	MPRAnalyze_full	primary	0.016	0.484	0.035	2	tewhey_hepg2,tewhey_na12878
