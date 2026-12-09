@@ -57,11 +57,13 @@ S <- mb_example_data("oligo")
 mb_recommend(S)                              # branch and recommended methods
 g <- mb_guide(S, out_dir = "out/example")    # null check, spike-in check, calls
 g
+mb_plot(g, "null", "null.png")               # one plot per call: "null", "spike", "qq" or "effect"
 ```
 
 To test an installation end to end, run the script below. It applies the guide to both examples, forces `mpralm` on the
 barcode-level example to show a failed null check followed by recalibration, writes `example_checks.tsv` and
-`example_spike.tsv`, and stops with an error if an outcome check fails.
+`example_spike.tsv` and four plots for each run (`<run>_null.png`, `<run>_spike.png`, `<run>_qq.png`, `<run>_effect.png`),
+and stops with an error if an outcome check fails.
 
 ```sh
 Rscript "$(Rscript -e 'cat(system.file("scripts", "run_example.R", package = "mpraBench"))')" out/example 4
@@ -91,6 +93,7 @@ mb_recommend(S)                             # which method, and how it did in th
 g <- mb_guide(S, out_dir = "out/guide")     # recommended method, null check, recalibration, observed FDR
 g                                           # summary
 head(g$results)                             # cid, logFC, P, FDR, P_cal, FDR_cal, call
+mb_plot(g, "qq", "qq.png")                  # one plot per call; or plot(g, "qq"); .pdf also works
 ```
 
 | Data | Recommended | Null P < 0.05 | TPR | Observed FDR |

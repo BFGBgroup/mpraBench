@@ -102,7 +102,7 @@ mb_recalibrate <- function(p, p0, method = c("empirical", "gc")) {
 #' @param recalibrate if `FALSE`, a method that fails the null check keeps its raw P only (`P_cal`, `FDR_cal` are `NA`,
 #'   `call` uses the raw FDR) and is flagged `fdr_controlled = FALSE`.
 #' @return list of class `mb_calibration`: `check` (one-row data.table), `spike_eval` (or NULL), `results` (per variant:
-#'   cid, logFC, P, FDR, P_cal, FDR_cal, call).
+#'   cid, logFC, P, FDR, P_cal, FDR_cal, call), `null_p` (P values on the null data).
 mb_calibrate <- function(ctx, method, threshold = 0.06, recal = c("empirical", "gc"), spike = !is.null(ctx$cal_lfc), fdr = 0.1,
                          recalibrate = TRUE) {
   recal <- match.arg(recal)
@@ -133,7 +133,7 @@ mb_calibrate <- function(ctx, method, threshold = 0.06, recal = c("empirical", "
                        obs_fdr_cal = b[["obs_fdr"]], tpr_cal = b[["tpr"]])
     }
   }
-  structure(list(check = chk, spike_eval = se, results = re[, .(cid, logFC, P, FDR, P_cal, FDR_cal, call)]), class = "mb_calibration")
+  structure(list(check = chk, spike_eval = se, results = re[, .(cid, logFC, P, FDR, P_cal, FDR_cal, call)], null_p = n0$P), class = "mb_calibration")
 }
 
 #' @export
@@ -176,7 +176,8 @@ mb_default_cal_lfc <- function() {
 #' @param threshold,recal,fdr,recalibrate as in [mb_calibrate()].
 #' @param try_alternative if the first method fails the null check, also check the branch's alternative.
 #' @param ... passed to [mb_prepare()] (e.g. `seed`, `ncore`).
-#' @return object of class `mb_guide`: `recommendation`, `checks` (one row per method tried), `spike_eval`, `chosen`, `results`.
+#' @return object of class `mb_guide`: `recommendation`, `checks` (one row per method tried), `spike_eval`, `chosen`, `results`,
+#'   `null_p` (null P values of each method tried). Plot it with [mb_plot()].
 mb_guide <- function(S, method = NULL, out_dir = file.path(tempdir(), "mb_guide"), nsub = Inf, cal_lfc = mb_default_cal_lfc(),
                      threshold = 0.06, recal = c("empirical", "gc"), try_alternative = TRUE, fdr = 0.1, recalibrate = TRUE, ...) {
   recal <- match.arg(recal)
@@ -196,7 +197,8 @@ mb_guide <- function(S, method = NULL, out_dir = file.path(tempdir(), "mb_guide"
   ok <- names(runs)[vapply(runs, function(r) r$check$passed, logical(1))]
   chosen <- if (length(ok)) ok[1] else names(runs)[1]
   structure(list(recommendation = rec, checks = rbindlist(lapply(runs, `[[`, "check")),
-                 spike_eval = rbindlist(lapply(runs, `[[`, "spike_eval")), chosen = chosen, results = runs[[chosen]]$results),
+                 spike_eval = rbindlist(lapply(runs, `[[`, "spike_eval")), chosen = chosen, results = runs[[chosen]]$results,
+                 null_p = lapply(runs, `[[`, "null_p")),
             class = "mb_guide")
 }
 

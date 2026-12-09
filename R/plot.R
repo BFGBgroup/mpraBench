@@ -1,0 +1,115 @@
+# 出图：每次调用出一张图（韩 12-03「加上出图的功能」；曾 12-08「只是单纯地出图片 不要排版」）。
+# 只用基础图形（graphics / grDevices），不加依赖；不拼多格、不加格号和总标题。
+
+.mb_col <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7")   # Okabe-Ito：蓝、朱、绿、紫，红绿色弱可分
+
+.mb_qq_xy <- function(p) {
+  p <- sort(p[is.finite(p) & p > 0])
+  list(x = -log10(stats::ppoints(length(p))), y = -log10(p))
+}
+
+#' Plot one diagnostic from the method guide
+#'
+#' Each call draws one plot:
+#' * `"null"`: QQ plot of the null P values of every method tried, with each method's fraction of null P < 0.05
+#'   (the null check passes at 6% or less).
+#' * `"spike"`: observed FDR and TPR at BH 0.1 on the spike-in data, before and after recalibration.
+#' * `"qq"`: QQ plot of the real-data P values of the chosen method, raw and, if recalibrated, recalibrated.
+#' * `"effect"`: allelic effect against significance on the real data, with the called variants marked
+#'   (a P value histogram when the method gives no effect size).
+#' @param g output of [mb_guide()].
+#' @param which one of `"null"`, `"spike"`, `"qq"`, `"effect"`.
+#' @param file optional output file (`.png` or `.pdf`); if `NULL` the plot is drawn on the current device.
+#' @param width,height size in inches.
+#' @return `g`, invisibly.
+mb_plot <- function(g, which = c("null", "spike", "qq", "effect"), file = NULL, width = 5, height = 4.5) {
+  stopifnot(inherits(g, "mb_guide"))
+  which <- match.arg(which)
+  if (which == "null" && is.null(g$null_p)) stop("this mb_guide object has no null P values; rerun mb_guide() with mpraBench >= 0.3.0")
+  if (which == "spike" && (is.null(g$spike_eval) || nrow(g$spike_eval) == 0)) stop("this mb_guide object has no spike-in check (cal_lfc = NULL)")
+  if (!is.null(file)) {
+    if (grepl("\\.png$", file, ignore.case = TRUE)) grDevices::png(file, width = width, height = height, units = "in", res = 200)
+    else grDevices::pdf(file, width = width, height = height)
+    on.exit(grDevices::dev.off(), add = TRUE)
+  }
+  op <- graphics::par(mar = c(4.3, 4.5, 2.4, 1), las = 1, mgp = c(2.6, 0.7, 0))
+  on.exit(graphics::par(op), add = TRUE, after = FALSE)
+  switch(which, null = .mb_plot_null(g), spike = .mb_plot_spike(g), qq = .mb_plot_qq(g), effect = .mb_plot_effect(g))
+  invisible(g)
+}
+
+#' @export
+plot.mb_guide <- function(x, y = "null", ...) mb_plot(x, y, ...)
+
+# 零检查：同一份数据造的零（没有真效应），各方法的 QQ 图
+.mb_plot_null <- function(g) {
+  k <- g$checks; ms <- names(g$null_p); xy <- lapply(g$null_p, .mb_qq_xy); cl <- rep_len(.mb_col, length(ms))
+  xm <- max(vapply(xy, function(z) max(z$x), 1)); ym <- max(xm, vapply(xy, function(z) max(z$y), 1))
+  graphics::plot(NA, xlim = c(0, xm), ylim = c(0, ym), xlab = "Expected -log10(P)", ylab = "Observed -log10(P)",
+                 main = "Null check (no true effects)", cex.main = 1, font.main = 1)
+  graphics::abline(0, 1, col = "grey50", lty = 2)
+  for (i in seq_along(ms)) graphics::points(xy[[i]]$x, xy[[i]]$y, pch = 16, cex = 0.45, col = cl[i])
+  np <- k$null_p05[match(ms, k$method)]
+  graphics::legend("topleft", bty = "n", pch = 16, col = cl, cex = 0.8,
+                   legend = sprintf("%s: %.1f%% of null P < 0.05, %s", ms, 100 * np, ifelse(np <= 0.06, "passed", "failed")))
+}
+
+# 植入检查：BH 0.1 下的实测 FDR 与 TPR，校准前后
+.mb_plot_spike <- function(g) {
+  k <- g$checks; se <- g$spike_eval
+  lab <- character(); M <- NULL
+  for (i in seq_len(nrow(se))) {
+    s <- se[i]; rc <- isTRUE(k[method == s$method]$recalibrated)
+    lab <- c(lab, if (rc) c(paste(s$method, "raw", sep = "\n"), paste(s$method, "recalibrated", sep = "\n")) else s$method)
+    M <- cbind(M, c(s$obs_fdr_raw, s$tpr_raw), if (rc) c(s$obs_fdr_cal, s$tpr_cal))
+  }
+  M[is.na(M)] <- 0
+  pad <- max(0, (7 - 3 * ncol(M)) / 2)        # 一两组时柱子不撑满整张图
+  bp <- graphics::barplot(M, beside = TRUE, names.arg = lab, ylim = c(0, 1.4), xlim = c(-pad, 3 * ncol(M) + pad), col = .mb_col[2:1],
+                          border = NA, ylab = "Fraction", cex.names = 0.8, axes = FALSE,
+                          main = sprintf("Spike-in check (%d planted effects, BH 0.1)", se$n_pos[1]), cex.main = 1, font.main = 1)
+  graphics::axis(2, at = seq(0, 1, 0.2))
+  graphics::text(bp, M + 0.06, sprintf("%.2f", M), cex = 0.75)
+  graphics::abline(h = 0.1, lty = 2, col = "grey40")
+  graphics::legend("top", bty = "n", fill = .mb_col[2:1], border = NA, cex = 0.8,
+                   legend = c("Observed FDR (target 0.1, dashed line)", "TPR (fraction of planted effects found)"))
+}
+
+# 真实数据 QQ：原始 P 与校准后 P
+.mb_plot_qq <- function(g) {
+  ch <- g$checks[method == g$chosen]; res <- g$results
+  rc <- isTRUE(ch$recalibrated) && any(is.finite(res$P_cal))
+  qa <- .mb_qq_xy(res$P); qb <- if (rc) .mb_qq_xy(res$P_cal)
+  ym <- max(qa$y, if (rc) qb$y, max(qa$x))
+  graphics::plot(qa$x, qa$y, pch = 16, cex = 0.45, col = .mb_col[2], xlim = c(0, max(qa$x)), ylim = c(0, ym),
+                 xlab = "Expected -log10(P)", ylab = "Observed -log10(P)",
+                 main = sprintf("Real data, %s", g$chosen), cex.main = 1, font.main = 1)
+  if (rc) graphics::points(qb$x, qb$y, pch = 16, cex = 0.45, col = .mb_col[1])
+  graphics::abline(0, 1, col = "grey50", lty = 2)
+  graphics::legend("topleft", bty = "n", pch = 16, cex = 0.8, col = if (rc) .mb_col[2:1] else .mb_col[2],
+                   legend = if (rc) c(sprintf("Raw P (%d called)", ch$calls_raw), sprintf("Recalibrated P (%d called)", ch$calls_cal))
+                            else sprintf("P (%d called)", ch$calls_cal))
+}
+
+# 效应量对显著性（没有效应量的方法画 P 直方图）
+.mb_plot_effect <- function(g) {
+  ch <- g$checks[method == g$chosen]; res <- g$results
+  rc <- isTRUE(ch$recalibrated) && any(is.finite(res$P_cal))
+  pu <- if (rc) res$P_cal else res$P; cl <- res$call %in% TRUE
+  if (any(is.finite(res$logFC))) {
+    ok <- is.finite(res$logFC) & is.finite(pu)
+    graphics::plot(res$logFC[ok & !cl], -log10(pu[ok & !cl]), pch = 16, cex = 0.45, col = "grey70",
+                   xlim = range(res$logFC[ok]), ylim = c(0, max(-log10(pu[ok]))),
+                   xlab = "Allelic effect, log2(alt / ref)", ylab = sprintf("-log10(%s)", if (rc) "recalibrated P" else "P"),
+                   main = sprintf("Real data, %s", g$chosen), cex.main = 1, font.main = 1)
+    graphics::points(res$logFC[ok & cl], -log10(pu[ok & cl]), pch = 16, cex = 0.6, col = .mb_col[1])
+    graphics::abline(v = 0, col = "grey50", lty = 3)
+    graphics::legend("topleft", bty = "n", pch = 16, col = c(.mb_col[1], "grey70"), cex = 0.8,
+                     legend = c(sprintf("Called at BH 0.1 (%d)", sum(cl & ok)), "Not called"))
+  } else {
+    graphics::hist(pu, breaks = seq(0, 1, 0.05), col = .mb_col[1], border = "white",
+                   main = sprintf("Real data, %s (%d called)", g$chosen, sum(cl)), cex.main = 1, font.main = 1,
+                   xlab = if (rc) "Recalibrated P" else "P", ylab = "Variants")
+    graphics::abline(h = sum(is.finite(pu)) / 20, lty = 2, col = "grey40")
+  }
+}
