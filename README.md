@@ -26,7 +26,11 @@ install.packages("remotes")
 remotes::install_github("BFGBgroup/mpraBench")
 ```
 
-The core package needs only `data.table`. Method packages (`mpra`, `BCalm`, `MPRAnalyze`, `atMPRA`, `DESeq2`, `limma`, `lmerTest`, `keju`) are needed only for the methods you run.
+This also installs the packages of the methods the guide uses (`mpra`, `limma`, `edgeR`, `lmerTest`, `MPRAnalyze`,
+`BiocParallel`, `DESeq2` from CRAN and Bioconductor, and `QuASAR` from GitHub). `atMPRA` is distributed only as a source
+tarball on GitHub; it is installed automatically the first time an atMPRA method runs (or with `mb_install_atmpra()`).
+`BCalm` and `keju`, which the guide does not use, are installed separately if needed. To update an earlier version, add
+`force = TRUE` and restart R.
 
 ## Data format
 
@@ -71,7 +75,7 @@ Rscript "$(Rscript -e 'cat(system.file("scripts", "run_example.R", package = "mp
 
 The null check compares the fraction of null P values below 0.05 with 6%. This fraction is noisy when few variants are tested (its standard error is about 0.011 with 400 variants and 0.005 with 2,000), so with a small dataset a value slightly above 6% can arise by chance.
 
-The methods used by the examples need `mpra` and `limma` (oligo level) and `lmerTest` and `atMPRA` (barcode level).
+The methods used by the examples (`mpra` and `limma` at oligo level, `lmerTest` and `atMPRA` at barcode level) are installed with the package (`atMPRA` on first use).
 
 ## Choosing and checking a method on your own data
 

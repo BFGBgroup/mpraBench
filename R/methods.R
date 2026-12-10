@@ -82,7 +82,7 @@ run_mpranalyze <- function(x, ctx, mode = c("full", "scale"), dna_batch = FALSE)
   r[, FDR := p.adjust(P, "BH")]; r
 }
 run_atmpra <- function(x, ctx, all_bc = FALSE) {
-  .attach("atMPRA"); K <- ctx$K; DN <- ctx$DN; RN <- ctx$RN
+  mb_install_atmpra(); .attach("atMPRA"); K <- ctx$K; DN <- ctx$DN; RN <- ctx$RN
   x <- copy(x)
   # all_bc：不降采样；atMPRA 各检验不按 ntag 算，barcode 数不等也能跑
   k <- min(x[, .N, by = .(cid, allele)]$N); set.seed(ctx$SEED + 4)
