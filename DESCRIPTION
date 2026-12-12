@@ -2,7 +2,7 @@ Package: mpraBench
 Type: Package
 Title: Benchmarking Allelic-Effect Tests for Massively Parallel
         Reporter Assays
-Version: 0.3.1
+Version: 0.3.2
 Authors@R: c(
     person("Jie", "Zeng", email = "501332@hospital.cqmu.edu.cn", role = "aut",
            comment = c(ORCID = "0000-0003-0744-1880")),
@@ -18,8 +18,9 @@ Description: Runs MPRA allelic-effect methods on a common data format and builds
     wrapper calls the package's own documented interface. Metrics include calibration,
     TPR and observed FDR, AUROC and AUPRC with tie-aware thresholds. A method guide
     recommends a method from the data features, checks it on a null built from the
-    user's own data, and recalibrates P values on that null when it is inflated. mb_plot() draws one plot per call:
-    the null check, the spike-in check or the real-data results.
+    user's own data, and recalibrates P values on that null when it is inflated. mb_plot() draws one plot per call and mb_plot_all() writes all of them:
+    the null check, the spike-in check, the real-data results, the P value distribution, the benchmark method map
+    for the data branch and the barcode coverage.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.3)

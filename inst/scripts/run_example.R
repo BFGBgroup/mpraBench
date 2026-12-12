@@ -3,8 +3,8 @@
 # 1. oligo-level example: recommended method, null check, spike-in check
 # 2. barcode-level example: recommended method, null check, spike-in check
 # 3. barcode-level example with mpralm forced: the null check fails and P values are recalibrated
-# Writes example_checks.tsv, example_spike.tsv, <run>_results.tsv and four plots per run
-# (<run>_null.png, <run>_spike.png, <run>_qq.png, <run>_effect.png), and stops with an error if a check fails.
+# Writes example_checks.tsv, example_spike.tsv, <run>_results.tsv and seven plots per run with mb_plot_all()
+# (<run>_null, _spike, _qq, _effect, _pvalue, _map, _coverage .png), and stops with an error if a check fails.
 suppressPackageStartupMessages({ library(data.table); library(mpraBench) })
 a <- commandArgs(TRUE); od <- a[1]; nc <- if (length(a) > 1) as.integer(a[2]) else 1L
 dir.create(od, showWarnings = FALSE, recursive = TRUE)
@@ -24,7 +24,7 @@ for (r in runs) {
   spk[[r$id]] <- cbind(example = r$id, g$spike_eval)
   res[[r$id]] <- g
   fwrite(g$results, file.path(od, paste0(r$id, "_results.tsv")), sep = "\t")
-  for (w in c("null", "spike", "qq", "effect")) mb_plot(g, w, file.path(od, sprintf("%s_%s.png", r$id, w)))
+  mb_plot_all(g, od, r$id)
 }
 C <- rbindlist(chk, fill = TRUE); K <- rbindlist(spk, fill = TRUE)
 fwrite(C, file.path(od, "example_checks.tsv"), sep = "\t"); fwrite(K, file.path(od, "example_spike.tsv"), sep = "\t")
@@ -46,6 +46,7 @@ ok(!c3$passed && c3$null_p05 > 0.06, "barcode_mpralm: mpralm was expected to fai
 ok(isTRUE(c3$recalibrated), "barcode_mpralm: P values were not recalibrated")
 ok(s3$obs_fdr_cal <= s3$obs_fdr_raw, "barcode_mpralm: recalibration did not lower the observed FDR")
 ok(all(c("P_cal", "FDR_cal") %in% names(g3$results)), "barcode_mpralm: recalibrated columns missing")
-ok(all(file.exists(file.path(od, sprintf("%s_%s.png", rep(names(res), each = 4), c("null", "spike", "qq", "effect"))))), "plot files missing")
+pt <- c("null", "spike", "qq", "effect", "pvalue", "map", "coverage")
+ok(all(file.exists(file.path(od, sprintf("%s_%s.png", rep(names(res), each = length(pt)), pt)))), "plot files missing")
 if (length(fail)) { cat("\nEXAMPLE_FAIL\n", paste(" -", fail, collapse = "\n"), "\n"); quit(status = 1) }
 cat("\nEXAMPLE_OK: 3 runs, all outcome checks passed\n")

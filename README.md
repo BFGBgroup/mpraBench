@@ -61,12 +61,23 @@ S <- mb_example_data("oligo")
 mb_recommend(S)                              # branch and recommended methods
 g <- mb_guide(S, out_dir = "out/example")    # null check, spike-in check, calls
 g
-mb_plot(g, "null", "null.png")               # one plot per call: "null", "spike", "qq" or "effect"
+mb_plot(g, "null", "null.png")               # one plot per call (see the table below)
+mb_plot_all(g, "plots", "oligo")             # or write every plot at once: plots/oligo_<type>.png
 ```
+
+| `mb_plot()` type | What it shows |
+|---|---|
+| `"null"` | QQ plot of each method on a null built from your data, with its fraction of null P < 0.05 (passes at <= 6%) |
+| `"spike"` | observed FDR and TPR at BH 0.1 on planted effects, before and after recalibration |
+| `"qq"` | QQ plot of the real-data P values, raw and recalibrated |
+| `"effect"` | allelic effect against significance, called variants marked (P histogram if the method has no effect size) |
+| `"pvalue"` | P value histogram on the real data with the null data overlaid |
+| `"map"` | benchmark medians of every method in your data's branch (null P < 0.05 against TPR), recommended methods and the methods checked on your data marked |
+| `"coverage"` | barcodes per variant and allele with the 20-barcode cut that picks the branch (barcode level), or DNA counts (oligo level) |
 
 To test an installation end to end, run the script below. It applies the guide to both examples, forces `mpralm` on the
 barcode-level example to show a failed null check followed by recalibration, writes `example_checks.tsv` and
-`example_spike.tsv` and four plots for each run (`<run>_null.png`, `<run>_spike.png`, `<run>_qq.png`, `<run>_effect.png`),
+`example_spike.tsv` and seven plots for each run (`<run>_<type>.png`, types as in the table above),
 and stops with an error if an outcome check fails.
 
 ```sh

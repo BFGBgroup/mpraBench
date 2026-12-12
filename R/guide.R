@@ -177,7 +177,7 @@ mb_default_cal_lfc <- function() {
 #' @param try_alternative if the first method fails the null check, also check the branch's alternative.
 #' @param ... passed to [mb_prepare()] (e.g. `seed`, `ncore`).
 #' @return object of class `mb_guide`: `recommendation`, `checks` (one row per method tried), `spike_eval`, `chosen`, `results`,
-#'   `null_p` (null P values of each method tried). Plot it with [mb_plot()].
+#'   `null_p` (null P values of each method tried), `coverage` (barcodes and DNA counts per variant and allele). Plot it with [mb_plot()] or [mb_plot_all()].
 mb_guide <- function(S, method = NULL, out_dir = file.path(tempdir(), "mb_guide"), nsub = Inf, cal_lfc = mb_default_cal_lfc(),
                      threshold = 0.06, recal = c("empirical", "gc"), try_alternative = TRUE, fdr = 0.1, recalibrate = TRUE, ...) {
   recal <- match.arg(recal)
@@ -196,9 +196,11 @@ mb_guide <- function(S, method = NULL, out_dir = file.path(tempdir(), "mb_guide"
   if (!length(runs)) stop("no method ran on these data")
   ok <- names(runs)[vapply(runs, function(r) r$check$passed, logical(1))]
   chosen <- if (length(ok)) ok[1] else names(runs)[1]
+  DN <- grep("^dna_[0-9]+$", names(S[["d"]]), value = TRUE)   # 覆盖表（mb_plot "coverage"）：每个变异 × 等位的 barcode 数和 DNA 总计数
+  cov <- S[["d"]][, .(n_bc = .N, dna = sum(rowSums(as.matrix(.SD)))), by = .(cid, allele), .SDcols = DN]
   structure(list(recommendation = rec, checks = rbindlist(lapply(runs, `[[`, "check")),
                  spike_eval = rbindlist(lapply(runs, `[[`, "spike_eval")), chosen = chosen, results = runs[[chosen]]$results,
-                 null_p = lapply(runs, `[[`, "null_p")),
+                 null_p = lapply(runs, `[[`, "null_p"), coverage = cov),
             class = "mb_guide")
 }
 
