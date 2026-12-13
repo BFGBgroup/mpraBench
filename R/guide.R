@@ -188,7 +188,7 @@ mb_guide <- function(S, method = NULL, out_dir = file.path(tempdir(), "mb_guide"
   runs <- list()
   for (m in cand) {
     r <- tryCatch(mb_calibrate(ctx, m, threshold = threshold, recal = recal, spike = !is.null(cal_lfc), fdr = fdr, recalibrate = recalibrate),
-                  error = function(e) { cat("FAIL", m, conditionMessage(e), "\n"); NULL })
+                  error = function(e) { if (inherits(e, "mb_install_error")) stop(e); cat("FAIL", m, conditionMessage(e), "\n"); NULL })
     if (is.null(r)) next
     runs[[m]] <- r
     if (r$check$passed) break

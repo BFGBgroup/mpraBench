@@ -12,6 +12,7 @@ mb_run <- function(ctx, tools, tests = c("real", "null1", "null2", "spike", "spi
   fns <- mb_methods(); out_dir <- ctx$out_dir; SEED <- ctx$SEED
   stopifnot(all(tools %in% names(fns)))
   if (ctx$meta$level == "oligo") { na <- intersect(tools, c("BCalm", "lmm", "keju")); if (length(na)) cat("NOT_APPLICABLE on oligo-level:", na, "\n"); tools <- setdiff(tools, c("BCalm", "lmm", "keju")) }
+  if (length(pk <- unique(unlist(.mb_tool_pkgs[tools])))) .mb_need(pk)   # 缺的包先装好；装不上就在这里停，不留到循环里
   summ <- list()
   for (test in tests) {
     if (!test %in% c("real", "null2", "spike") && ctx$meta$level == "oligo") { cat("skip", test, "(oligo-level)\n"); next }
@@ -22,7 +23,7 @@ mb_run <- function(ctx, tools, tests = c("real", "null1", "null2", "spike", "spi
     for (tool in tools) {
       t0 <- Sys.time()
       res <- if (!tool %in% todo) { cat("resume: reuse", tool, test, "\n"); fread(file.path(out_dir, sprintf("%s__%s.csv", tool, test)), colClasses = list(character = "cid")) }
-             else tryCatch(fns[[tool]](x, ctx), error = function(e) { cat("FAIL", tool, test, conditionMessage(e), "\n"); NULL })
+             else tryCatch(fns[[tool]](x, ctx), error = function(e) { if (inherits(e, "mb_install_error")) stop(e); cat("FAIL", tool, test, conditionMessage(e), "\n"); NULL })
       sec <- if (tool %in% todo) round(as.numeric(difftime(Sys.time(), t0, units = "secs"))) else NA_real_
       if (is.null(res)) { summ[[length(summ) + 1]] <- data.table(data = dsn, tool = tool, test = test, ok = FALSE, sec = sec); next }
       if (is.data.table(res)) res <- setNames(list(res), tool)

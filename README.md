@@ -17,7 +17,7 @@ It runs 15 method wrappers (28 method variants) on one common data format, and b
 
 Methods: `mpralm`, `mpralm_dnapool`, `BCalm`, `MPRAnalyze_full`, `MPRAnalyze_fullb`, `MPRAnalyze_scale`, `atMPRA` (6 tests, downsampled),
 `atMPRAall` (6 tests, all barcodes), `MPRAmodel` (DESeq2 and t-test paths, each with an active-element filter), `keju`, `fisher`,
-`lm_logratio`, `lmm`, `limma_unw`, `lm_empirical`. Each wrapper follows the package's own manual; method packages are only needed for the methods you run.
+`lm_logratio`, `lmm`, `limma_unw`, `lm_empirical`. Each wrapper follows the package's own manual; the packages of a method are installed when it first runs.
 
 ## Installation
 
@@ -26,11 +26,23 @@ install.packages("remotes")
 remotes::install_github("BFGBgroup/mpraBench")
 ```
 
-This also installs the packages of the methods the guide uses (`mpra`, `limma`, `edgeR`, `lmerTest`, `MPRAnalyze`,
-`BiocParallel`, `DESeq2` from CRAN and Bioconductor, and `QuASAR` from GitHub). `atMPRA` is distributed only as a source
-tarball on GitHub; it is installed automatically the first time an atMPRA method runs (or with `mb_install_atmpra()`).
-`BCalm` and `keju`, which the guide does not use, are installed separately if needed. To update an earlier version, add
-`force = TRUE` and restart R.
+This one command is enough. mpraBench only needs `data.table` to install. The packages of the methods (`mpra`, `limma`,
+`lmerTest`, `MPRAnalyze`, `DESeq2`, `atMPRA` and what they depend on) are installed by mpraBench the first time a method
+needs them, so nothing has to be installed by hand:
+
+- they go into a library of mpraBench's own, and packages you already have are not changed;
+- packages you already have are used if they are complete and recent enough;
+- several CRAN and Bioconductor mirrors are tried in turn; the Bioconductor release is the one you already use, or the one that matches your R version;
+- Windows and macOS use ready-made binaries, so no compiler is needed;
+- `QuASAR` and `atMPRA`, which are only on GitHub, are shipped with mpraBench (see `inst/pkgs/README.md`).
+
+To install all of them at once, for example before working offline, run `mpraBench::mb_setup()`.
+
+Without access to GitHub, download the source package and install it with
+`install.packages("mpraBench_0.3.3.tar.gz", repos = NULL, type = "source")` (needs `data.table`).
+
+`BCalm` and `keju` are only needed to rerun the full benchmark. The guide does not use them, and they are installed from
+their own GitHub pages (`keju` also needs CmdStan).
 
 ## Data format
 
@@ -86,7 +98,7 @@ Rscript "$(Rscript -e 'cat(system.file("scripts", "run_example.R", package = "mp
 
 The null check compares the fraction of null P values below 0.05 with 6%. This fraction is noisy when few variants are tested (its standard error is about 0.011 with 400 variants and 0.005 with 2,000), so with a small dataset a value slightly above 6% can arise by chance.
 
-The methods used by the examples (`mpra` and `limma` at oligo level, `lmerTest` and `atMPRA` at barcode level) are installed with the package (`atMPRA` on first use).
+The methods used by the examples (`mpra` and `limma` at oligo level, `lmerTest` and `atMPRA` at barcode level) are installed on first use.
 
 ## Choosing and checking a method on your own data
 
@@ -129,3 +141,8 @@ OUTROOT=out/bench TESTS=real,null1,spike1 Rscript inst/scripts/bench_run_pkg.R <
 ```
 
 `inst/env/` records the R and package versions used in the study (`packages.tsv`, `sessionInfo.txt`).
+
+## Licence
+
+mpraBench is released under the MIT licence. The source packages of QuASAR (MIT) and atMPRA (GPL) in `inst/pkgs` are separate
+works by other authors under their own licences; see `inst/pkgs/README.md`.

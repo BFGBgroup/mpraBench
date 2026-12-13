@@ -1,5 +1,10 @@
 # 方法包装（照 bench_run.R 第 140–356 行；每个包都按它自己的使用手册接，算法与随机数顺序不变，全局变量换成 ctx）
-.attach <- function(...) for (p in c(...)) suppressPackageStartupMessages(library(p, character.only = TRUE))
+.attach <- function(...) {
+  p <- c(...); a <- intersect(p, .mb_guide_pkgs); if (length(a)) .mb_need(a)   # 缺的包自动装
+  no <- p[!vapply(p, requireNamespace, NA, quietly = TRUE)]
+  if (length(no)) stop(paste(no, collapse = ", "), " is not installed. It is not used by the guide; to rerun the benchmark with it, install it from its own GitHub page")
+  for (q in p) suppressPackageStartupMessages(library(q, character.only = TRUE))
+}
 
 agg_mats <- function(x, ctx, pool = FALSE) {
   K <- ctx$K; DN <- ctx$DN; RN <- ctx$RN
@@ -40,6 +45,7 @@ run_mpranalyze <- function(x, ctx, mode = c("full", "scale"), dna_batch = FALSE)
   mode <- match.arg(mode); lab <- paste0("MPRAnalyze_", mode, if (dna_batch) "b" else "")
   .attach("MPRAnalyze", "BiocParallel")
   K <- ctx$K; DN <- ctx$DN; RN <- ctx$RN; dna_identical <- ctx$dna_identical; ncore <- ctx$ncore; CHUNKS <- ctx$CHUNKS
+  bp <- if (.Platform$OS.type == "windows") SerialParam() else MulticoreParam(max(1, ncore - 1))   # Windows 没有 fork
   x <- copy(x); x[, ba := paste(allele, bc, sep = "_")]
   cids <- sort(unique(x$cid)); bas <- unique(x[, .(ba, allele, bc)])[order(allele, bc), ba]
   wide <- function(col) { w <- dcast(x, cid ~ ba, value.var = col, fill = 0); m <- as.matrix(w[, -1]); rownames(m) <- w$cid
@@ -51,7 +57,7 @@ run_mpranalyze <- function(x, ctx, mode = c("full", "scale"), dna_batch = FALSE)
   ann <- function(cn) { p <- do.call(rbind, strsplit(cn, ":"))
     data.frame(barcode_allelic = factor(p[, 1]), allele = factor(sub("_.*", "", p[, 1]), levels = c("ref", "alt")), batch = factor(p[, 2]),
                rep = factor(sub("^[dr]", "", p[, 2]), levels = as.character(1:K)), row.names = cn) }
-  obj <- MpraObject(dnaCounts = dna, rnaCounts = rna, dnaAnnot = ann(colnames(dna)), rnaAnnot = ann(colnames(rna)), BPPARAM = MulticoreParam(max(1, ncore - 1)))
+  obj <- MpraObject(dnaCounts = dna, rnaCounts = rna, dnaAnnot = ann(colnames(dna)), rnaAnnot = ann(colnames(rna)), BPPARAM = bp)
   if (length(dcols) > 1) obj <- estimateDepthFactors(obj, lib.factor = "batch", which.lib = "dna")
   obj <- estimateDepthFactors(obj, lib.factor = "batch", which.lib = "rna")
   fit1 <- function(o) {
@@ -70,7 +76,7 @@ run_mpranalyze <- function(x, ctx, mode = c("full", "scale"), dna_batch = FALSE)
     if (file.exists(fs[i])) next
     t1 <- Sys.time()
     o <- MpraObject(dnaCounts = dna[ch[[i]], , drop = FALSE], rnaCounts = rna[ch[[i]], , drop = FALSE], dnaAnnot = ann(colnames(dna)), rnaAnnot = ann(colnames(rna)),
-                    BPPARAM = MulticoreParam(max(1, ncore - 1)))
+                    BPPARAM = bp)
     o <- setDepthFactors(o, dnaDepth = dd, rnaDepth = rd)
     r1 <- fit1(o); fwrite(r1[, .(cid, logFC, P)], paste0(fs[i], ".tmp")); file.rename(paste0(fs[i], ".tmp"), fs[i])
     s1 <- round(as.numeric(difftime(Sys.time(), t1, units = "secs")))
@@ -82,7 +88,7 @@ run_mpranalyze <- function(x, ctx, mode = c("full", "scale"), dna_batch = FALSE)
   r[, FDR := p.adjust(P, "BH")]; r
 }
 run_atmpra <- function(x, ctx, all_bc = FALSE) {
-  mb_install_atmpra(); .attach("atMPRA"); K <- ctx$K; DN <- ctx$DN; RN <- ctx$RN
+  .attach("atMPRA"); K <- ctx$K; DN <- ctx$DN; RN <- ctx$RN
   x <- copy(x)
   # all_bc：不降采样；atMPRA 各检验不按 ntag 算，barcode 数不等也能跑
   k <- min(x[, .N, by = .(cid, allele)]$N); set.seed(ctx$SEED + 4)
@@ -193,7 +199,7 @@ run_lmm <- function(x, ctx) {
   r[, FDR := p.adjust(P, "BH")]; r
 }
 run_limma_unw <- function(x, ctx) {
-  .attach("limma"); K <- ctx$K
+  .attach("limma", "statmod"); K <- ctx$K
   m <- agg_mats(x, ctx)
   dc <- if (ctx$dna_identical) matrix(rep(m$dna[, 1], 2 * K), ncol = 2 * K) else m$dna
   E <- log2((m$rna + 0.5) / rep(colSums(m$rna) / 1e6, each = nrow(m$rna))) - log2((dc + 0.5) / rep(colSums(dc) / 1e6, each = nrow(dc)))
