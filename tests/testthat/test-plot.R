@@ -44,3 +44,56 @@ test_that("mb_plot handles a guide without spike-in and a method without effect 
   expect_false("spike" %in% names(fs))
   expect_equal(length(fs), 6)
 })
+
+# 带文件名时既存文件、又画在当前设备（show = TRUE；默认交互时画、Rscript 时不画）
+pdf_pages <- function(f) {                                  # counted on the raw bytes: the PDF streams are binary
+  x <- readBin(f, "raw", file.size(f)); x[x == as.raw(0)] <- as.raw(32)
+  m <- gregexpr("/Type /Page[^s]", rawToChar(x), useBytes = TRUE)[[1]]
+  sum(m > 0)
+}
+toy_guide <- function() mb_guide(mb_toy_data(n_var = 60, n_bc = 8, K = 3, seed = 6), method = "fisher",
+  out_dir = file.path(tempdir(), paste0("mbs", sample.int(1e6, 1))), cal_lfc = abs(stats::rnorm(500, 0.6, 0.3)) + 0.05,
+  seed = 9, verbose = FALSE)
+
+test_that("show = TRUE writes the file and also draws on the current device, which stays current", {
+  g <- toy_guide()
+  scr <- tempfile(fileext = ".pdf"); other <- tempfile(fileext = ".pdf")
+  grDevices::pdf(other); do <- grDevices::dev.cur()
+  grDevices::pdf(scr); ds <- grDevices::dev.cur()
+  f <- tempfile(fileext = ".png")
+  expect_message(mb_plot(g, "null", f, show = TRUE), basename(f), fixed = TRUE)
+  expect_equal(grDevices::dev.cur(), ds)                   # not moved to another open device
+  expect_gt(file.size(f), 1000)
+  od <- file.path(tempdir(), paste0("mbsa", sample.int(1e6, 1)))
+  expect_message(fs <- mb_plot_all(g, od, "toy", show = TRUE), basename(od), fixed = TRUE)
+  expect_equal(length(fs), 7)
+  expect_true(all(file.size(fs) > 1000))
+  expect_equal(grDevices::dev.cur(), ds)
+  grDevices::dev.off(ds); grDevices::dev.off(do)
+  expect_equal(pdf_pages(scr), 8)                          # 1 from mb_plot() + 7 from mb_plot_all()
+})
+
+test_that("without show nothing is drawn on screen, no Rplots.pdf appears and the full path is reported", {
+  g <- toy_guide()
+  wd <- file.path(tempdir(), paste0("mbsw", sample.int(1e6, 1))); dir.create(wd)
+  old <- setwd(wd); on.exit(setwd(old))
+  nd <- length(grDevices::dev.list())
+  full <- file.path(normalizePath(wd, "/"), "null.png")
+  expect_message(mb_plot(g, "null", "null.png", show = FALSE), full, fixed = TRUE)
+  expect_message(mb_plot_all(g, "plots", "toy", show = FALSE), file.path(normalizePath(wd, "/"), "plots"), fixed = TRUE)
+  if (!interactive()) suppressMessages({ mb_plot(g, "qq", "qq.png"); mb_plot_all(g, "plots2", "toy") })   # default in Rscript
+  expect_equal(length(grDevices::dev.list()), nd)
+  expect_false(file.exists("Rplots.pdf"))
+  expect_equal(length(list.files("plots", "png$")), 7)
+})
+
+test_that("a screen that is too small does not lose the file or stop the run", {
+  g <- toy_guide()
+  grDevices::pdf(tempfile(fileext = ".pdf"), width = 0.5, height = 0.5); ds <- grDevices::dev.cur()
+  f <- tempfile(fileext = ".png")
+  expect_message(mb_plot(g, "null", f, show = TRUE), "could not be drawn on screen")
+  expect_gt(file.size(f), 1000)
+  fs <- suppressMessages(mb_plot_all(g, file.path(tempdir(), paste0("mbst", sample.int(1e6, 1))), "toy", show = TRUE))
+  expect_equal(length(fs), 7)
+  grDevices::dev.off(ds)
+})

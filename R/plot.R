@@ -1,6 +1,8 @@
 # 出图：每次调用出一张图（韩 12-03「加上出图的功能」；曾 12-08「只是单纯地出图片 不要排版」）。
 # 0.3.2（韩 12-12「图太少」）：加 "map"（方法地图）、"coverage"（每等位 barcode 数 / DNA 覆盖）、"pvalue"（真实与零数据 P 直方图），
 # 和 mb_plot_all() 一次写出全部图。
+# 0.3.4：给了文件名时，存文件之外再画到当前图形设备（RStudio 的 Plots 面板），并打印存到哪；
+# show 默认 interactive()，Rscript / 集群上不开屏幕设备，不会多出 Rplots.pdf。
 # 只用基础图形（graphics / grDevices），不加依赖；不拼多格、不加格号和总标题。
 
 .mb_col <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7")   # Okabe-Ito：蓝、朱、绿、紫，红绿色弱可分
@@ -33,10 +35,14 @@
 #'   per variant and allele (oligo-level data).
 #' @param g output of [mb_guide()].
 #' @param which one of `"null"`, `"spike"`, `"qq"`, `"effect"`, `"pvalue"`, `"map"`, `"coverage"`.
-#' @param file optional output file (`.png` or `.pdf`); if `NULL` the plot is drawn on the current device.
-#' @param width,height size in inches.
+#' @param file optional output file (`.png` or `.pdf`). The plot is saved there, its full path is printed, and the plot is
+#'   also drawn on screen if `show` is `TRUE`. If `NULL` the plot is only drawn on the current device.
+#' @param width,height size of the saved file in inches.
+#' @param show also draw on the current device (the Plots pane in RStudio) when `file` is given. The default is `TRUE` in an
+#'   interactive session and `FALSE` under `Rscript`.
 #' @return `g`, invisibly.
-mb_plot <- function(g, which = c("null", "spike", "qq", "effect", "pvalue", "map", "coverage"), file = NULL, width = 5, height = 4.5) {
+mb_plot <- function(g, which = c("null", "spike", "qq", "effect", "pvalue", "map", "coverage"), file = NULL, width = 5, height = 4.5,
+                    show = interactive()) {
   stopifnot(inherits(g, "mb_guide"))
   which <- match.arg(which)
   if (which %in% c("null", "pvalue") && is.null(g$null_p)) stop("this mb_guide object has no null P values; rerun mb_guide() with mpraBench >= 0.3.0")
@@ -47,38 +53,69 @@ mb_plot <- function(g, which = c("null", "spike", "qq", "effect", "pvalue", "map
     if (is.null(mm) || !nrow(mm[branch == g$recommendation$branch]))
       stop("no benchmark method map for branch ", g$recommendation$branch)
   }
-  if (!is.null(file)) {
-    if (grepl("\\.png$", file, ignore.case = TRUE)) grDevices::png(file, width = width, height = height, units = "in", res = 200)
-    else grDevices::pdf(file, width = width, height = height)
-    on.exit(grDevices::dev.off(), add = TRUE)
+  if (is.null(file)) {
+    .mb_draw(g, which)
+  } else {
+    .mb_save(g, which, file, width, height)
+    message("Plot saved to ", normalizePath(file, "/"))
+    if (isTRUE(show)) .mb_show(g, which)
   }
+  invisible(g)
+}
+
+# 存成文件；存完回到原来的图形设备（dev.off() 会跳到下一个开着的设备，不一定是原来那个）
+.mb_save <- function(g, which, file, width, height) {
+  cur <- grDevices::dev.cur()
+  if (grepl("\\.png$", file, ignore.case = TRUE)) grDevices::png(file, width = width, height = height, units = "in", res = 200)
+  else grDevices::pdf(file, width = width, height = height)
+  own <- grDevices::dev.cur()
+  on.exit({ grDevices::dev.off(own); if (cur > 1) grDevices::dev.set(cur) }, add = TRUE)
+  .mb_draw(g, which)
+}
+
+# 画到屏幕：面板太小等画不出来时只提示，文件已经存好，不中断
+.mb_show <- function(g, which) {
+  tryCatch(.mb_draw(g, which), error = function(e)
+    message("\"", which, "\" could not be drawn on screen (", conditionMessage(e),
+            "). Enlarge the plot window, then run mb_plot(g, \"", which, "\")."))
+  invisible(NULL)
+}
+
+# 在当前设备上画一张
+.mb_draw <- function(g, which) {
   op <- graphics::par(mar = c(4.3, 4.5, if (which %in% c("map", "coverage")) 3.4 else 2.4, 1), las = 1, mgp = c(2.6, 0.7, 0))
-  on.exit(graphics::par(op), add = TRUE, after = FALSE)
+  on.exit(graphics::par(op), add = TRUE)
   switch(which, null = .mb_plot_null(g), spike = .mb_plot_spike(g), qq = .mb_plot_qq(g), effect = .mb_plot_effect(g),
          pvalue = .mb_plot_pvalue(g), map = .mb_plot_map(g), coverage = .mb_plot_coverage(g))
-  invisible(g)
+  invisible(NULL)
 }
 
 #' Write every plot that applies to one guide result
 #'
 #' Calls [mb_plot()] once for each plot type the result supports (the spike-in plot needs a spike-in check, the map
-#' needs a benchmark branch with a method map) and writes `<prefix>_<type>.<format>` into `dir`.
+#' needs a benchmark branch with a method map), writes `<prefix>_<type>.<format>` into `dir` and prints the full path of
+#' `dir`. In an interactive session the plots are also drawn on screen; in RStudio use the arrows of the Plots pane to go
+#' through them.
 #' @param g output of [mb_guide()].
 #' @param dir output directory (created if needed).
 #' @param prefix file name prefix.
 #' @param format `"png"` or `"pdf"`.
+#' @param show also draw every plot on the current device; see [mb_plot()].
 #' @param ... passed to [mb_plot()] (`width`, `height`).
 #' @return named character vector of the files written, invisibly.
-mb_plot_all <- function(g, dir = ".", prefix = "mb", format = c("png", "pdf"), ...) {
+mb_plot_all <- function(g, dir = ".", prefix = "mb", format = c("png", "pdf"), show = interactive(), ...) {
   stopifnot(inherits(g, "mb_guide"))
   format <- match.arg(format)
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   out <- character()
   for (w in .mb_plot_types) {
     f <- file.path(dir, sprintf("%s_%s.%s", prefix, w, format))
-    ok <- tryCatch({ mb_plot(g, w, f, ...); TRUE }, error = function(e) { message("skipped ", w, ": ", conditionMessage(e)); FALSE })
+    ok <- tryCatch({ suppressMessages(mb_plot(g, w, f, show = FALSE, ...)); TRUE },
+                   error = function(e) { message("skipped ", w, ": ", conditionMessage(e)); FALSE })
     if (ok) out[w] <- f
+    if (ok && isTRUE(show)) .mb_show(g, w)
   }
+  message(length(out), " plots saved in ", normalizePath(dir, "/"))
   invisible(out)
 }
 

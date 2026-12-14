@@ -39,7 +39,7 @@ needs them, so nothing has to be installed by hand:
 To install all of them at once, for example before working offline, run `mpraBench::mb_setup()`.
 
 Without access to GitHub, download the source package and install it with
-`install.packages("mpraBench_0.3.3.tar.gz", repos = NULL, type = "source")` (needs `data.table`).
+`install.packages("mpraBench_0.3.4.tar.gz", repos = NULL, type = "source")` (needs `data.table`).
 
 `BCalm` and `keju` are only needed to rerun the full benchmark. The guide does not use them, and they are installed from
 their own GitHub pages (`keju` also needs CmdStan).
@@ -73,9 +73,13 @@ S <- mb_example_data("oligo")
 mb_recommend(S)                              # branch and recommended methods
 g <- mb_guide(S, out_dir = "out/example")    # null check, spike-in check, calls
 g
-mb_plot(g, "null", "null.png")               # one plot per call (see the table below)
-mb_plot_all(g, "plots", "oligo")             # or write every plot at once: plots/oligo_<type>.png
+mb_plot(g, "null", "null.png")               # one plot per call: saved to null.png and shown on screen
+mb_plot_all(g, "plots", "oligo")             # every plot at once: saved as plots/oligo_<type>.png and shown
 ```
+
+Both functions save the plots, print the full path, and also draw them on screen (the Plots pane in RStudio; use its arrows
+to go through the plots). `mb_plot(g, "null")` without a file name only draws. Under `Rscript` the plots are only saved;
+`show = TRUE` or `show = FALSE` overrides this. See `?mb_plot`.
 
 | `mb_plot()` type | What it shows |
 |---|---|
@@ -120,7 +124,7 @@ mb_recommend(S)                             # which method, and how it did in th
 g <- mb_guide(S, out_dir = "out/guide")     # recommended method, null check, recalibration, observed FDR
 g                                           # summary
 head(g$results)                             # cid, logFC, P, FDR, P_cal, FDR_cal, call
-mb_plot(g, "qq", "qq.png")                  # one plot per call; or plot(g, "qq"); .pdf also works
+mb_plot(g, "qq", "qq.png")                  # saved and shown; .pdf also works; plot(g, "qq") only shows it
 ```
 
 | Data | Recommended | Null P < 0.05 | TPR | Observed FDR |

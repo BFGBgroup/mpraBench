@@ -4,7 +4,8 @@
 # 2. barcode-level example: recommended method, null check, spike-in check
 # 3. barcode-level example with mpralm forced: the null check fails and P values are recalibrated
 # Writes example_checks.tsv, example_spike.tsv, <run>_results.tsv and seven plots per run with mb_plot_all()
-# (<run>_null, _spike, _qq, _effect, _pvalue, _map, _coverage .png), and stops with an error if a check fails.
+# (<run>_null, _spike, _qq, _effect, _pvalue, _map, _coverage .png; saved only, not drawn on screen, under Rscript),
+# and stops with an error if a check fails.
 suppressPackageStartupMessages({ library(data.table); library(mpraBench) })
 a <- commandArgs(TRUE); od <- a[1]; nc <- if (length(a) > 1) as.integer(a[2]) else 1L
 dir.create(od, showWarnings = FALSE, recursive = TRUE)

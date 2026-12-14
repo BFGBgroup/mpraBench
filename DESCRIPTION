@@ -2,7 +2,7 @@ Package: mpraBench
 Type: Package
 Title: Benchmarking Allelic-Effect Tests for Massively Parallel
         Reporter Assays
-Version: 0.3.3
+Version: 0.3.4
 Authors@R: c(
     person("Jie", "Zeng", email = "501332@hospital.cqmu.edu.cn", role = "aut",
            comment = c(ORCID = "0000-0003-0744-1880")),
