@@ -94,16 +94,16 @@ mb_plot <- function(g, which = c("null", "spike", "qq", "effect", "pvalue", "map
 #'
 #' Calls [mb_plot()] once for each plot type the result supports (the spike-in plot needs a spike-in check, the map
 #' needs a benchmark branch with a method map), writes `<prefix>_<type>.<format>` into `dir` and prints the full path of
-#' `dir`. In an interactive session the plots are also drawn on screen; in RStudio use the arrows of the Plots pane to go
-#' through them.
+#' `dir`, the files and how to see one plot. It only writes files: nothing is drawn on screen, so the plots do not pile up
+#' in one plot window. To save and see one plot, call [mb_plot()] with that plot's name, one call per plot.
 #' @param g output of [mb_guide()].
 #' @param dir output directory (created if needed).
 #' @param prefix file name prefix.
 #' @param format `"png"` or `"pdf"`.
-#' @param show also draw every plot on the current device; see [mb_plot()].
+#' @param show `TRUE` also draws every plot on the current device, one after another. The default is `FALSE`.
 #' @param ... passed to [mb_plot()] (`width`, `height`).
 #' @return named character vector of the files written, invisibly.
-mb_plot_all <- function(g, dir = ".", prefix = "mb", format = c("png", "pdf"), show = interactive(), ...) {
+mb_plot_all <- function(g, dir = ".", prefix = "mb", format = c("png", "pdf"), show = FALSE, ...) {
   stopifnot(inherits(g, "mb_guide"))
   format <- match.arg(format)
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
@@ -115,7 +115,10 @@ mb_plot_all <- function(g, dir = ".", prefix = "mb", format = c("png", "pdf"), s
     if (ok) out[w] <- f
     if (ok && isTRUE(show)) .mb_show(g, w)
   }
-  message(length(out), " plots saved in ", normalizePath(dir, "/"))
+  message(length(out), " plots saved in ", normalizePath(dir, "/"), ": ", paste(basename(out), collapse = ", "))
+  if (length(out) && !isTRUE(show))
+    message("Nothing is drawn on screen. To see one plot, run for example mb_plot(g, \"", names(out)[min(2, length(out))],
+            "\"); the names are ", paste0("\"", names(out), "\"", collapse = ", "), ".")
   invisible(out)
 }
 

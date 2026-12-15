@@ -73,13 +73,19 @@ S <- mb_example_data("oligo")
 mb_recommend(S)                              # branch and recommended methods
 g <- mb_guide(S, out_dir = "out/example")    # null check, spike-in check, calls
 g
-mb_plot(g, "null", "null.png")               # one plot per call: saved to null.png and shown on screen
-mb_plot_all(g, "plots", "oligo")             # every plot at once: saved as plots/oligo_<type>.png and shown
+mb_plot(g, "null", "null.png")               # one command, one plot: saved to null.png and shown on screen
+mb_plot(g, "spike", "spike.png")
+mb_plot(g, "qq", "qq.png")
+mb_plot(g, "effect", "effect.png")
+mb_plot(g, "pvalue", "pvalue.png")
+mb_plot(g, "map", "map.png")
+mb_plot(g, "coverage", "coverage.png")
+mb_plot_all(g, "plots", "oligo")             # all seven saved as plots/oligo_<type>.png at once, none shown on screen
 ```
 
-Both functions save the plots, print the full path, and also draw them on screen (the Plots pane in RStudio; use its arrows
-to go through the plots). `mb_plot(g, "null")` without a file name only draws. Under `Rscript` the plots are only saved;
-`show = TRUE` or `show = FALSE` overrides this. See `?mb_plot`.
+`mb_plot()` saves one plot, prints its full path and draws it on screen (the Plots pane in RStudio). `mb_plot(g, "null")`
+without a file name only draws. Under `Rscript` the plot is only saved; `show = TRUE` or `show = FALSE` overrides this.
+`mb_plot_all()` only writes the files and lists them, so the plots do not pile up on screen. See `?mb_plot`.
 
 | `mb_plot()` type | What it shows |
 |---|---|

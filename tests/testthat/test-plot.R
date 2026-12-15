@@ -73,6 +73,20 @@ test_that("show = TRUE writes the file and also draws on the current device, whi
   expect_equal(pdf_pages(scr), 8)                          # 1 from mb_plot() + 7 from mb_plot_all()
 })
 
+test_that("mb_plot_all only writes files by default, so plots are not stacked on screen; mb_plot shows one at a time", {
+  expect_identical(formals(mb_plot_all)$show, FALSE)       # a constant, not interactive(): FALSE in RStudio too
+  g <- toy_guide()
+  scr <- tempfile(fileext = ".pdf"); grDevices::pdf(scr); ds <- grDevices::dev.cur()
+  od <- file.path(tempdir(), paste0("mbso", sample.int(1e6, 1)))
+  msg <- testthat::capture_messages(fs <- mb_plot_all(g, od, "toy"))
+  expect_equal(length(fs), 7)
+  expect_true(any(grepl("mb_plot(g, \"spike\")", msg, fixed = TRUE)))   # tells how to see one plot
+  expect_true(any(grepl("toy_map.png", msg, fixed = TRUE)))             # lists the files
+  expect_message(mb_plot(g, "spike", tempfile(fileext = ".png"), show = TRUE), "Plot saved")
+  grDevices::dev.off(ds)
+  expect_equal(pdf_pages(scr), 1)                          # only the one mb_plot() call reached the screen
+})
+
 test_that("without show nothing is drawn on screen, no Rplots.pdf appears and the full path is reported", {
   g <- toy_guide()
   wd <- file.path(tempdir(), paste0("mbsw", sample.int(1e6, 1))); dir.create(wd)
